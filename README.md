@@ -7,6 +7,8 @@ as a real iOS app. Same KampfScript runtime and `browser.ks` as Kompass for Wind
 This repo is just the iOS shell (Swift, `Kompass/`) and the GitHub Actions build. The web bundle is generated at build
 time from KampfGuy/kompass (`node mobile/build-web.js www --platform=ios`).
 
+Requires **iOS 17 or newer** (an iPhone 12 can run iOS 17/18: Settings → General → Software Update).
+
 ## Install on an iPhone (no Mac needed, free Apple ID)
 Apple does not allow installing apps from files like Android APKs. You "sideload" it with a tool that signs the app
 with your own Apple ID. **Free Apple IDs: the app runs for 7 days, then you refresh it** (AltStore/SideStore can do that
