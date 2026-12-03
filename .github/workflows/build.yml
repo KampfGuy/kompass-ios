@@ -19,6 +19,9 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
     env:
       KOMPASS_REF: ${{ github.event.inputs.kompass_ref || 'android-mobile' }}
     steps:
@@ -27,14 +30,14 @@ jobs:
         with:
           repository: KampfGuy/kompass
           ref: ${{ env.KOMPASS_REF }}
-          path: kompass
+          path: kompass-src   # not 'kompass': macOS is case-insensitive and Kompass/ is the app source
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: Web bundle (KampfScript runtime + phone UI, iOS bridge)
         run: |
-          node kompass/mobile/build-web.js www --platform=ios
-          VER=$(node -p "require('./kompass/mobile/version.json').versionName.replace('-android.', '-ios.')")
+          node kompass-src/mobile/build-web.js www --platform=ios
+          VER=$(node -p "require('./kompass-src/mobile/version.json').versionName.replace('-android.', '-ios.')")
           echo "VER=$VER" >> $GITHUB_ENV
           echo "Kompass for iPhone $VER"
       - name: Xcode project (XcodeGen)
