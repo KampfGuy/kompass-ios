@@ -4,4 +4,4 @@
 AltStore (altstore.io), SideStore (sidestore.io) or Sideloadly (sideloadly.io). With a free Apple ID the app works for
 **7 days**, then refresh it in AltStore/SideStore (or re-install). See the README for step-by-step instructions.
 
-Built by GitHub Actions on macOS from KampfGuy/kompass (`mobile/`), and started once in the iOS Simulator (screenshots attached).
+Requires iOS 16 or newer (iPhone 12: fine). Built by GitHub Actions on macOS from KampfGuy/kompass (`mobile/`), and started once in the iOS Simulator (screenshots attached).
