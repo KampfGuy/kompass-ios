@@ -79,8 +79,10 @@ final class WebTabs: NSObject, WKNavigationDelegate, WKUIDelegate {
         views[id]?.evaluateJavaScript("document.documentElement.style.webkitTextSizeAdjust='\(Int(max(0.3, min(3, f)) * 100))%'", completionHandler: nil)
     }
     func find(_ id: Int, _ q: String) {
+        // JS window.find: WKWebView.find(_:configuration:) trips a WebKit bug (libswiftWebKit missing) in the iOS 18.5 simulator
         guard let v = views[id], !q.isEmpty else { return }
-        if #available(iOS 16.0, *) { v.find(q, configuration: WKFindConfiguration()) { _ in } }
+        let js = "window.find(" + Bridge.json(q) + ", false, false, true)"
+        v.evaluateJavaScript(js, completionHandler: nil)
     }
     func destroy(_ id: Int) {
         guard let v = views.removeValue(forKey: id) else { return }
