@@ -1,0 +1,87 @@
+# Builds Kompass for iPhone: an UNSIGNED .ipa for sideloading (AltStore / SideStore / Sideloadly re-sign it with your
+# Apple ID), plus a simulator run with screenshots so every build is actually started once.
+name: Build Kompass for iPhone
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      kompass_ref:
+        description: "KampfGuy/kompass branch/tag with mobile/ (the shared Kompass runtime + phone UI)"
+        default: android-mobile
+      release:
+        description: "Publish the .ipa as a GitHub release of this repo"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      KOMPASS_REF: ${{ github.event.inputs.kompass_ref || 'android-mobile' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: KampfGuy/kompass
+          ref: ${{ env.KOMPASS_REF }}
+          path: kompass
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Web bundle (KampfScript runtime + phone UI, iOS bridge)
+        run: |
+          node kompass/mobile/build-web.js www --platform=ios
+          VER=$(node -p "require('./kompass/mobile/version.json').versionName.replace('-android.', '-ios.')")
+          echo "VER=$VER" >> $GITHUB_ENV
+          echo "Kompass for iPhone $VER"
+      - name: Xcode project (XcodeGen)
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -version
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project Kompass.xcodeproj -scheme Kompass -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | tail -40
+      - name: Run in the simulator + screenshots
+        run: |
+          mkdir -p shots
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "simulator $DEV"
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          APP=$(ls -d build/sim/Build/Products/Debug-iphonesimulator/Kompass.app)
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl launch "$DEV" com.kampfguy.kompass; sleep 25
+          xcrun simctl io "$DEV" screenshot shots/01-home.png
+          xcrun simctl terminate "$DEV" com.kampfguy.kompass
+          xcrun simctl launch "$DEV" com.kampfguy.kompass -KompassOpen https://en.wikipedia.org/wiki/Compass; sleep 25
+          xcrun simctl io "$DEV" screenshot shots/02-wikipedia.png
+          xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "Kompass"' --style compact > shots/log.txt 2>&1 || true
+          tail -50 shots/log.txt || true
+      - name: Build the unsigned .ipa (iPhone)
+        run: |
+          xcodebuild -project Kompass.xcodeproj -scheme Kompass -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/dev \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+          mkdir -p Payload dist
+          cp -R build/dev/Build/Products/Release-iphoneos/Kompass.app Payload/
+          zip -qry "dist/Kompass-iOS-$VER.ipa" Payload
+          ls -la dist
+          shasum -a 256 dist/*.ipa | tee dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kompass-iOS-${{ env.VER }}
+          path: |
+            dist/
+            shots/
+      - name: Release
+        if: ${{ github.event.inputs.release == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VER" dist/*.ipa dist/SHA256SUMS.txt shots/01-home.png shots/02-wikipedia.png \
+            --title "Kompass for iPhone $VER (unsigned .ipa for sideloading)" \
+            --notes-file RELEASE_NOTES.md --prerelease
